@@ -1,0 +1,30 @@
+{
+  "name": "CyberX-Engine-Menu",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "CyberX": {
+        "$className": "Folder",
+        "Shared": {
+          "$path": "src/Shared"
+        },
+        "Engine": {
+          "$path": "src/Engine"
+        },
+        "UI": {
+          "$path": "src/UI"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "CyberXClient": {
+          "$path": "src/Client"
+        }
+      }
+    }
+  }
+}
