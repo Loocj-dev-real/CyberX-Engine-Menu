@@ -1,7 +1,6 @@
 --!strict
 -- UI/App.luau — Ứng dụng CyberXEngineApp & Bootstrap khởi chạy hệ thống.
 
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -17,6 +16,7 @@ local React = require(Engine:WaitForChild("MiniReact"))
 local Core = require(Engine:WaitForChild("Core"))
 local Combat = require(Engine:WaitForChild("Combat"))
 local Telemetry = require(Engine:WaitForChild("Telemetry"))
+local Movement = require(Engine:WaitForChild("Movement"))
 local Catalog = require(script.Parent:WaitForChild("FeatureCatalog"))
 local Components = require(script.Parent:WaitForChild("Components"))
 
@@ -24,6 +24,9 @@ type EngineConfig = Types.EngineConfig
 type TabId = Types.TabId
 type ToastItem = Types.ToastItem
 type ToastKind = Types.ToastKind
+type CombatEngine = Types.CombatEngine
+type TelemetryEngine = Types.TelemetryEngine
+type MovementEngine = Types.MovementEngine
 
 local e = React.createElement
 local useState = React.useState
@@ -34,9 +37,42 @@ local useCallback = React.useCallback
 local Event = React.Event
 local Change = React.Change
 
+local ACTIVE_FEATURES: { { key: string, label: string } } = {
+	{ key = "TargetLockEnabled", label = "Target Lock" },
+	{ key = "TriggerbotEnabled", label = "Triggerbot" },
+	{ key = "EspEnabled", label = "ESP" },
+	{ key = "HitboxExpanderEnabled", label = "Hitbox" },
+	{ key = "AutoParryEnabled", label = "Auto Parry" },
+	{ key = "AutoDodgeEnabled", label = "Auto Dodge" },
+	{ key = "SpeedEnabled", label = "Speed" },
+	{ key = "JumpPowerEnabled", label = "Jump Power" },
+	{ key = "FlyEnabled", label = "Fly" },
+	{ key = "InfiniteJumpEnabled", label = "Inf Jump" },
+	{ key = "NoclipEnabled", label = "Noclip" },
+	{ key = "AntiAfkEnabled", label = "Anti-AFK" },
+	{ key = "FullBrightEnabled", label = "FullBright" },
+}
+
+local function collectActiveLabels(cfg: EngineConfig): { string }
+	local labels: { string } = {}
+	local raw = cfg :: any
+	for _, entry in ipairs(ACTIVE_FEATURES) do
+		if raw[entry.key] == true then
+			table.insert(labels, entry.label)
+		end
+	end
+	return labels
+end
+
 local App = {}
 
-local function CyberXApp(props: { core: any, combat: any, telemetry: any })
+local function CyberXApp(props: {
+	core: any,
+	combat: CombatEngine,
+	telemetry: TelemetryEngine,
+	movement: MovementEngine,
+	onUnload: () -> (),
+})
 	local config, setConfig = useState(function(): EngineConfig
 		return Core.CloneConfig(props.core.ConfigManager:GetConfig())
 	end)
@@ -82,18 +118,23 @@ local function CyberXApp(props: { core: any, combat: any, telemetry: any })
 
 	local updateField = useCallback(function(key: string, val: any)
 		setConfig(function(prev: EngineConfig)
+			if (prev :: any)[key] == val then
+				return prev
+			end
 			local nextCfg = Core.CloneConfig(prev) :: any
 			nextCfg[key] = val
 			return nextCfg :: EngineConfig
 		end)
 	end, {})
 
-	-- Đồng bộ config sang các Engine
+	-- Đồng bộ config & danh sách tính năng đang bật sang các Engine
 	useEffect(function()
 		local t = Core.THEME_PRESETS[config.Theme] or Core.THEME_PRESETS.CyberRed
 		props.core.ConfigManager:SetConfig(config)
 		props.combat:SyncConfig(config, t)
 		props.telemetry:SyncConfig(config, t)
+		props.movement:SyncConfig(config)
+		props.telemetry:SetActiveLabels(collectActiveLabels(config))
 		return nil
 	end, { config })
 
@@ -130,6 +171,15 @@ local function CyberXApp(props: { core: any, combat: any, telemetry: any })
 			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 				dragRef.current.active = false
 			end
+			local cfg = runtimeRef.current.config
+			if not props.core.IsCapturingKeybind then
+				if cfg.MenuToggleKeybind.Mode == "Hold" and Utils.MatchesInput(inp, cfg.MenuToggleKeybind.Key) then
+					setVisible(false)
+				end
+				if cfg.EspKeybind.Mode == "Hold" and Utils.MatchesInput(inp, cfg.EspKeybind.Key) then
+					updateField("EspEnabled", false)
+				end
+			end
 		end)
 		local c3 = UserInputService.InputBegan:Connect(function(inp: InputObject, gp: boolean)
 			if props.core.IsCapturingKeybind or UserInputService:GetFocusedTextBox() ~= nil then
@@ -137,13 +187,21 @@ local function CyberXApp(props: { core: any, combat: any, telemetry: any })
 			end
 			local cfg = runtimeRef.current.config
 			if Utils.MatchesInput(inp, cfg.MenuToggleKeybind.Key) then
-				setVisible(function(v)
-					return not v
-				end)
+				if cfg.MenuToggleKeybind.Mode == "Hold" then
+					setVisible(true)
+				else
+					setVisible(function(v)
+						return not v
+					end)
+				end
 				return
 			end
-			if not gp and Utils.MatchesInput(inp, cfg.EspKeybind.Key) and cfg.EspKeybind.Mode == "Toggle" then
-				updateField("EspEnabled", not cfg.EspEnabled)
+			if not gp and Utils.MatchesInput(inp, cfg.EspKeybind.Key) then
+				if cfg.EspKeybind.Mode == "Hold" then
+					updateField("EspEnabled", true)
+				else
+					updateField("EspEnabled", not cfg.EspEnabled)
+				end
 			end
 		end)
 
@@ -275,6 +333,49 @@ local function CyberXApp(props: { core: any, combat: any, telemetry: any })
 				}))
 			end
 		end
+		if activeTab == "Settings" and query == "" then
+			order += 1
+			table.insert(pageChildren, e(Components.SectionHeader, {
+				key = "sec_session",
+				title = "Session",
+				theme = theme,
+				layoutOrder = order,
+			}))
+			order += 1
+			table.insert(pageChildren, e("Frame", {
+				key = "settings_actions",
+				Size = UDim2.new(1, 0, 0, 34),
+				BackgroundTransparency = 1,
+				LayoutOrder = order,
+			},
+				e("UIListLayout", {
+					key = "lay",
+					FillDirection = Enum.FillDirection.Horizontal,
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				e(Components.ActionButton, {
+					key = "reset_default_btn",
+					label = "Reset Default",
+					size = UDim2.new(0.5, -4, 1, 0),
+					layoutOrder = 1,
+					theme = theme,
+					onClick = function()
+						setConfig(Core.CreateDefaultConfig())
+						pushToast("Settings", "Đã khôi phục cấu hình mặc định", "Info")
+					end,
+				}),
+				e(Components.ActionButton, {
+					key = "unload_btn",
+					label = "Unload Script",
+					tone = "Danger",
+					size = UDim2.new(0.5, -4, 1, 0),
+					layoutOrder = 2,
+					theme = theme,
+					onClick = props.onUnload,
+				})
+			))
+		end
 	end
 
 	-- Sidebar Tabs
@@ -342,7 +443,7 @@ local function CyberXApp(props: { core: any, combat: any, telemetry: any })
 				Size = UDim2.new(1, 0, 0, 42),
 				BackgroundColor3 = theme.BgSurface,
 				BorderSizePixel = 0,
-				[Event.InputBegan] = function(_rbx: Instance, inp: InputObject)
+				[Event.InputBegan] = function(inp: InputObject)
 					if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 						local win = winRef.current
 						if win then
@@ -491,9 +592,11 @@ end
 function App.Bootstrap()
 	local localPlayer = Utils.GetLocalPlayer()
 	local parentGui = Utils.GetSafeGuiParent(localPlayer)
-	local existing = parentGui:FindFirstChild("CyberX_Menu_v4")
-	if existing then
-		existing:Destroy()
+	for _, name in ipairs({ "CyberX_Menu_v4", "CyberX_Telemetry" }) do
+		local oldGui = parentGui:FindFirstChild(name)
+		if oldGui then
+			oldGui:Destroy()
+		end
 	end
 
 	local screenGui = Instance.new("ScreenGui")
@@ -509,36 +612,61 @@ function App.Bootstrap()
 	local initialTheme = Core.THEME_PRESETS[initialCfg.Theme] or Core.THEME_PRESETS.CyberRed
 	local combat = Combat.NewCombatEngine(core)
 	local telemetry = Telemetry.NewTelemetryEngine(initialCfg, initialTheme)
+	local movement = Movement.NewMovementEngine(core)
 
 	core.Start()
 	combat.Start()
-
-	local mountHandle = React.mount(e(CyberXApp, {
-		core = core,
-		combat = combat,
-		telemetry = telemetry,
-	}), screenGui)
+	movement.Start()
 
 	local cleaned = false
+	local mountHandle: any = nil
+	local guiConn: RBXScriptConnection? = nil
+	local scriptConn: RBXScriptConnection? = nil
+
 	local function teardown()
 		if cleaned then
 			return
 		end
 		cleaned = true
-		pcall(function()
-			mountHandle:unmount()
-		end)
-		combat.Destroy()
-		telemetry.Destroy()
-		core.Destroy()
+		if guiConn ~= nil then
+			guiConn:Disconnect()
+			guiConn = nil
+		end
+		if scriptConn ~= nil then
+			scriptConn:Disconnect()
+			scriptConn = nil
+		end
+		if mountHandle ~= nil then
+			pcall(function()
+				mountHandle:unmount()
+			end)
+			mountHandle = nil
+		end
+		pcall(combat.Destroy)
+		pcall(movement.Destroy)
+		pcall(telemetry.Destroy)
+		pcall(core.Destroy)
+		if screenGui.Parent ~= nil then
+			pcall(function()
+				screenGui:Destroy()
+			end)
+		end
 	end
 
-	screenGui.Destroying:Connect(teardown)
+	mountHandle = React.mount(e(CyberXApp, {
+		core = core,
+		combat = combat,
+		telemetry = telemetry,
+		movement = movement,
+		onUnload = teardown,
+	}), screenGui)
+
+	guiConn = screenGui.Destroying:Connect(teardown)
 	local okScript, selfScript = pcall(function()
 		return script
 	end)
 	if okScript and typeof(selfScript) == "Instance" then
-		(selfScript :: Instance).Destroying:Connect(teardown)
+		scriptConn = (selfScript :: Instance).Destroying:Connect(teardown)
 	end
 end
 

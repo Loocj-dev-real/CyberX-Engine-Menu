@@ -12,14 +12,13 @@ local Engine = CyberX:WaitForChild("Engine")
 local Types = require(Shared:WaitForChild("Types"))
 local Utils = require(Shared:WaitForChild("Utils"))
 local React = require(Engine:WaitForChild("MiniReact"))
-local Catalog = require(script.Parent:WaitForChild("FeatureCatalog"))
 
 type ThemePalette = Types.ThemePalette
+type KeybindMode = Types.KeybindMode
 type KeybindSetting = Types.KeybindSetting
 type ToastItem = Types.ToastItem
 type ToastKind = Types.ToastKind
 type EngineConfig = Types.EngineConfig
-type TabId = Types.TabId
 
 local e = React.createElement
 local useState = React.useState
@@ -61,11 +60,11 @@ function Components.ToggleRow(props: { label: string, value: boolean, onChange: 
 		end
 		if knobRef.current then
 			TweenService:Create(knobRef.current, TWEEN_FAST, {
-				Position = if props.value then UDim2.new(1, -16, 0.5, -6) else UDim2.fromOffset(3, 3),
+				Position = if props.value then UDim2.new(1, -15, 0.5, -6) else UDim2.fromOffset(3, 3),
 			}):Play()
 		end
 		return nil
-	end, { props.value, props.theme.Accent })
+	end, { props.value, props.theme.Accent, props.theme.BgInput })
 
 	return e("TextButton", {
 		Size = UDim2.new(1, 0, 0, 36),
@@ -89,6 +88,7 @@ function Components.ToggleRow(props: { label: string, value: boolean, onChange: 
 			TextSize = 12,
 			TextColor3 = props.theme.TextPrimary,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 		}),
 		e("Frame", {
 			ref = trackRef,
@@ -122,20 +122,30 @@ function Components.SliderRow(props: {
 	layoutOrder: number,
 })
 	local dragging, setDragging = useState(false)
-	local trackRef = useRef(nil :: Frame?)
+	local trackRef = useRef(nil :: TextButton?)
+	local boxRef = useRef(nil :: TextBox?)
 	local fmt = "%." .. tostring(props.decimals) .. "f"
+	local displayText = string.format(fmt, props.value) .. props.suffix
+	local latestRef = useRef({ props = props, fmt = fmt })
+	latestRef.current.props = props
+	latestRef.current.fmt = fmt
 
 	local function applyX(posX: number)
 		local tr = trackRef.current
 		if not tr or tr.AbsoluteSize.X <= 0 then
 			return
 		end
+		local cur = latestRef.current
+		local p = cur.props
 		local ratio = math.clamp((posX - tr.AbsolutePosition.X) / tr.AbsoluteSize.X, 0, 1)
-		local raw = props.min + (props.max - props.min) * ratio
-		local snapped = math.round(raw / props.step) * props.step
-		local clamped = math.clamp(tonumber(string.format(fmt, snapped)) or props.min, props.min, props.max)
-		if clamped ~= props.value then
-			props.onChange(clamped)
+		local raw = p.min + (p.max - p.min) * ratio
+		local snapped = math.round(raw / p.step) * p.step
+		local clamped = math.clamp(tonumber(string.format(cur.fmt, snapped)) or p.min, p.min, p.max)
+		if clamped == 0 then
+			clamped = 0
+		end
+		if clamped ~= p.value then
+			p.onChange(clamped)
 		end
 	end
 
@@ -157,7 +167,7 @@ function Components.SliderRow(props: {
 			c1:Disconnect()
 			c2:Disconnect()
 		end
-	end, { dragging, props.min, props.max, props.step })
+	end, { dragging })
 
 	local ratio = math.clamp((props.value - props.min) / math.max(props.max - props.min, 0.0001), 0, 1)
 
@@ -170,7 +180,7 @@ function Components.SliderRow(props: {
 		e("UICorner", { CornerRadius = UDim.new(0, 6) }),
 		e("UIStroke", { Color = props.theme.Border, Thickness = 1 }),
 		e("TextLabel", {
-			Size = UDim2.new(0.65, 0, 0, 22),
+			Size = UDim2.new(1, -96, 0, 22),
 			Position = UDim2.fromOffset(12, 4),
 			BackgroundTransparency = 1,
 			Font = Enum.Font.GothamMedium,
@@ -178,22 +188,38 @@ function Components.SliderRow(props: {
 			TextSize = 12,
 			TextColor3 = props.theme.TextPrimary,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 		}),
 		e("TextBox", {
+			ref = boxRef,
 			Size = UDim2.fromOffset(70, 18),
 			Position = UDim2.new(1, -80, 0, 6),
 			BackgroundColor3 = props.theme.BgInput,
 			BorderSizePixel = 0,
 			Font = Enum.Font.Code,
-			Text = string.format(fmt, props.value) .. props.suffix,
+			Text = displayText,
 			TextSize = 11,
 			TextColor3 = props.theme.Accent,
 			ClearTextOnFocus = true,
-			[Event.FocusLost] = function(box: TextBox)
+			[Event.FocusLost] = function()
+				local box = boxRef.current
+				if not box then
+					return
+				end
 				local clean = string.gsub(box.Text, "[^%d%.%-]", "")
 				local num = tonumber(clean)
-				if num then
-					props.onChange(math.clamp(num, props.min, props.max))
+				if num and num == num then
+					local clamped = math.clamp(num, props.min, props.max)
+					local rounded = math.clamp(tonumber(string.format(fmt, clamped)) or props.min, props.min, props.max)
+					if rounded == 0 then
+						rounded = 0
+					end
+					box.Text = string.format(fmt, rounded) .. props.suffix
+					if rounded ~= props.value then
+						props.onChange(rounded)
+					end
+				else
+					box.Text = displayText
 				end
 			end,
 		}, e("UICorner", { CornerRadius = UDim.new(0, 4) })),
@@ -205,8 +231,13 @@ function Components.SliderRow(props: {
 			BorderSizePixel = 0,
 			Text = "",
 			AutoButtonColor = false,
-			[Event.InputBegan] = function(_rbx: Instance, inp: InputObject)
-				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			[Event.InputBegan] = function(a: any, b: any)
+				local inp: InputObject? = if typeof(b) == "Instance" and (b :: Instance):IsA("InputObject")
+					then (b :: InputObject)
+					elseif typeof(a) == "Instance" and (a :: Instance):IsA("InputObject")
+					then (a :: InputObject)
+					else nil
+				if inp and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
 					setDragging(true)
 					applyX(inp.Position.X)
 				end
@@ -356,7 +387,7 @@ function Components.KeybindRow(props: {
 		e("UICorner", { CornerRadius = UDim.new(0, 6) }),
 		e("UIStroke", { Color = props.theme.Border, Thickness = 1 }),
 		e("TextLabel", {
-			Size = UDim2.new(0.5, 0, 1, 0),
+			Size = UDim2.new(1, -158, 1, 0),
 			Position = UDim2.fromOffset(12, 0),
 			BackgroundTransparency = 1,
 			Font = Enum.Font.GothamMedium,
@@ -364,6 +395,7 @@ function Components.KeybindRow(props: {
 			TextSize = 12,
 			TextColor3 = props.theme.TextPrimary,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 		}),
 		e("TextButton", {
 			Size = UDim2.fromOffset(56, 22),
@@ -375,7 +407,7 @@ function Components.KeybindRow(props: {
 			TextSize = 10,
 			TextColor3 = props.theme.TextSecondary,
 			[Event.Activated] = function()
-				local nextMode: Types.KeybindMode = if props.value.Mode == "Hold" then "Toggle" else "Hold"
+				local nextMode: KeybindMode = if props.value.Mode == "Hold" then "Toggle" else "Hold"
 				props.onChange({ Key = props.value.Key, Mode = nextMode })
 			end,
 		}, e("UICorner", { CornerRadius = UDim.new(0, 4) })),
@@ -456,11 +488,53 @@ function Components.ToastCenter(props: { toasts: { ToastItem }, theme: ThemePale
 	}, items)
 end
 
+function Components.ActionButton(props: {
+	label: string,
+	onClick: () -> (),
+	theme: ThemePalette,
+	tone: ("Default" | "Accent" | "Danger")?,
+	size: UDim2?,
+	layoutOrder: number?,
+})
+	local hovered, setHovered = useState(false)
+	local tone = props.tone or "Default"
+	local bg = if tone == "Accent" then props.theme.Accent
+		elseif tone == "Danger" then (if hovered then props.theme.Danger else Color3.fromRGB(36, 18, 22))
+		elseif hovered then props.theme.BgHover
+		else props.theme.BgControl
+	local border = if tone == "Accent" then props.theme.Accent
+		elseif tone == "Danger" then props.theme.Danger
+		else props.theme.Border
+	local textColor = if tone == "Accent" or (tone == "Danger" and hovered) then Color3.new(1, 1, 1)
+		elseif tone == "Danger" then props.theme.Danger
+		else props.theme.TextPrimary
+
+	return e("TextButton", {
+		Size = props.size or UDim2.new(1, 0, 0, 34),
+		BackgroundColor3 = bg,
+		BackgroundTransparency = if tone == "Accent" and hovered then 0.12 else 0,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Font = Enum.Font.GothamBold,
+		Text = props.label,
+		TextSize = 11,
+		TextColor3 = textColor,
+		LayoutOrder = props.layoutOrder or 1,
+		[Event.MouseEnter] = function() setHovered(true) end,
+		[Event.MouseLeave] = function() setHovered(false) end,
+		[Event.Activated] = props.onClick,
+	},
+		e("UICorner", { CornerRadius = UDim.new(0, 6) }),
+		e("UIStroke", { Color = border, Thickness = 1, Transparency = if tone == "Danger" and not hovered then 0.45 else 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	)
+end
+
 function Components.ConfigPanel(props: {
 	coreEngine: any,
 	config: EngineConfig,
 	onApplyConfig: (EngineConfig) -> (),
 	onNotify: (string, string, ToastKind) -> (),
+	onUnload: (() -> ())?,
 	theme: ThemePalette,
 })
 	local selected, setSelected = useState(props.coreEngine.ConfigManager:GetActiveProfileName())
@@ -468,58 +542,40 @@ function Components.ConfigPanel(props: {
 		return props.coreEngine.ConfigManager:ExportJson()
 	end)
 
-	local function btn(text: string, order: number, accent: boolean, fn: () -> ())
-		return e("TextButton", {
-			key = "btn_" .. text,
-			Size = UDim2.new(0.24, -4, 0, 30),
-			BackgroundColor3 = if accent then props.theme.Accent else props.theme.BgControl,
-			BorderSizePixel = 0,
-			Font = Enum.Font.GothamBold,
-			Text = text,
-			TextSize = 11,
-			TextColor3 = if accent then Color3.new(1, 1, 1) else props.theme.TextPrimary,
-			LayoutOrder = order,
-			[Event.Activated] = fn,
-		},
-			e("UICorner", { CornerRadius = UDim.new(0, 6) }),
-			e("UIStroke", { Color = props.theme.Border, Thickness = 1 })
-		)
+	local function profileBtn(label: string, order: number, tone: ("Default" | "Accent")?, onClick: () -> ())
+		return e(Components.ActionButton, {
+			key = "btn_" .. label, label = label, tone = tone, size = UDim2.new(0.25, -5, 0, 30), layoutOrder = order, theme = props.theme, onClick = onClick,
+		})
 	end
 
-	return e("Frame", { Size = UDim2.new(1, 0, 0, 260), BackgroundTransparency = 1 },
+	return e("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 },
 		e("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		e(Components.SectionHeader, { title = "Profile Management", theme = props.theme, layoutOrder = 1 }),
 		e(Components.DropdownRow, {
-			label = "Active Profile",
-			value = selected,
-			options = { "Default", "Legit", "Rage", "Custom" },
-			onChange = function(v: string)
-				setSelected(v)
-			end,
-			theme = props.theme,
-			layoutOrder = 2,
+			label = "Active Profile", value = selected, options = { "Default", "Legit", "Rage", "Custom" },
+			onChange = function(v: string) setSelected(v) end, theme = props.theme, layoutOrder = 2,
 		}),
 		e("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, LayoutOrder = 3 },
 			e("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-			btn("Save", 1, true, function()
+			profileBtn("Save", 1, "Accent", function()
 				props.coreEngine.ConfigManager:SetConfig(props.config)
 				local ok, msg = props.coreEngine.ConfigManager:SaveProfile(selected)
 				props.onNotify("Config", msg, if ok then "Success" else "Error")
 			end),
-			btn("Load", 2, false, function()
+			profileBtn("Load", 2, nil, function()
 				local loaded, msg = props.coreEngine.ConfigManager:LoadProfile(selected)
 				props.onApplyConfig(loaded)
 				setJsonText(props.coreEngine.ConfigManager:ExportJson())
 				props.onNotify("Config", msg, "Info")
 			end),
-			btn("Export", 3, false, function()
+			profileBtn("Export", 3, nil, function()
 				props.coreEngine.ConfigManager:SetConfig(props.config)
 				local out = props.coreEngine.ConfigManager:ExportJson()
 				setJsonText(out)
 				local copied = Utils.TryClipboard(out)
 				props.onNotify("Export", if copied then "Đã copy JSON vào Clipboard" else "Đã xuất JSON vào ô bên dưới", "Success")
 			end),
-			btn("Import", 4, false, function()
+			profileBtn("Import", 4, nil, function()
 				local ok, nextCfg, msg = props.coreEngine.ConfigManager:ImportJson(jsonText)
 				if ok and nextCfg then
 					props.onApplyConfig(nextCfg)
@@ -531,27 +587,19 @@ function Components.ConfigPanel(props: {
 		),
 		e(Components.SectionHeader, { title = "JSON Data", theme = props.theme, layoutOrder = 4 }),
 		e("TextBox", {
-			Size = UDim2.new(1, 0, 0, 110),
-			BackgroundColor3 = props.theme.BgInput,
-			BorderSizePixel = 0,
-			Font = Enum.Font.Code,
-			Text = jsonText,
-			TextSize = 10,
-			TextColor3 = props.theme.TextSecondary,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextYAlignment = Enum.TextYAlignment.Top,
-			TextWrapped = true,
-			MultiLine = true,
-			ClearTextOnFocus = false,
-			LayoutOrder = 5,
-			[Change.Text] = function(box: TextBox)
-				setJsonText(box.Text)
-			end,
+			Size = UDim2.new(1, 0, 0, 110), BackgroundColor3 = props.theme.BgInput, BorderSizePixel = 0,
+			Font = Enum.Font.Code, Text = jsonText, TextSize = 10, TextColor3 = props.theme.TextSecondary,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+			TextWrapped = true, MultiLine = true, ClearTextOnFocus = false, LayoutOrder = 5,
+			[Change.Text] = function(box: TextBox) setJsonText(box.Text) end,
 		},
 			e("UICorner", { CornerRadius = UDim.new(0, 6) }),
 			e("UIStroke", { Color = props.theme.Border, Thickness = 1 }),
 			e("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6) })
-		)
+		),
+		if props.onUnload then e(Components.ActionButton, {
+			key = "btn_Unload", label = "Unload Script (Dọn sạch)", tone = "Danger", onClick = props.onUnload, theme = props.theme, layoutOrder = 6,
+		}) else nil
 	)
 end
 

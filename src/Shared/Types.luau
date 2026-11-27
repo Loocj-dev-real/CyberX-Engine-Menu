@@ -4,7 +4,7 @@
 export type ThemeId = "CyberRed" | "FluentViolet" | "SiriusEmerald" | "ArcticCyan"
 export type KeybindMode = "Hold" | "Toggle"
 export type ToastKind = "Info" | "Success" | "Warning" | "Error"
-export type TabId = "Combat" | "Visuals" | "Defense" | "Config" | "Settings"
+export type TabId = "Combat" | "Visuals" | "Defense" | "Movement" | "Config" | "Settings"
 export type ProfileName = "Default" | "Legit" | "Rage" | "Custom"
 
 export type FOVPositionMode = "Center" | "Mouse"
@@ -53,6 +53,7 @@ export type EngineConfig = {
 	TargetPart: TargetPartMode,
 	TargetPriority: TargetPriorityMode,
 	Smoothness: number,
+	AimDeadzone: number,
 	PredictionEnabled: boolean,
 	PredictionFactor: number,
 	ProjectileSpeed: number,
@@ -60,6 +61,9 @@ export type EngineConfig = {
 	TeamCheck: boolean,
 	WallCheck: boolean,
 	AliveCheck: boolean,
+	IgnoreForceField: boolean,
+	TriggerbotEnabled: boolean,
+	TriggerbotDelayMs: number,
 	FovRadius: number,
 	FovMode: FOVPositionMode,
 	ShowFovCircle: boolean,
@@ -73,6 +77,11 @@ export type EngineConfig = {
 	ShowNameAndStuds: boolean,
 	HealthBarEnabled: boolean,
 	WeaponDisplayEnabled: boolean,
+	HeadDotEnabled: boolean,
+	LookVectorEnabled: boolean,
+	OffscreenArrowsEnabled: boolean,
+	TargetHudEnabled: boolean,
+	ActiveListEnabled: boolean,
 	TracerEnabled: boolean,
 	TracerOrigin: TracerOriginMode,
 	TargetLockLineEnabled: boolean,
@@ -90,7 +99,39 @@ export type EngineConfig = {
 	PingCompensationEnabled: boolean,
 	PingCompensationScale: number,
 
+	SpeedEnabled: boolean,
+	WalkSpeed: number,
+	JumpPowerEnabled: boolean,
+	JumpPower: number,
+	FlyEnabled: boolean,
+	FlySpeed: number,
+	InfiniteJumpEnabled: boolean,
+	NoclipEnabled: boolean,
+	AntiAfkEnabled: boolean,
+	FullBrightEnabled: boolean,
+
 	StudioNpcTargets: boolean,
+}
+
+export type CombatEngine = {
+	Start: () -> (),
+	SyncConfig: (self: any, cfg: EngineConfig, theme: ThemePalette) -> (),
+	GetLockedCharacter: () -> Model?,
+	SetCallbacks: (self: any, onState: ((boolean, Model?) -> ())?, onParry: ((BasePart, number) -> ())?) -> (),
+	Destroy: () -> (),
+}
+
+export type TelemetryEngine = {
+	SyncConfig: (self: any, cfg: EngineConfig, theme: ThemePalette) -> (),
+	SetLockedCharacter: (self: any, char: Model?) -> (),
+	SetActiveLabels: (self: any, labels: { string }) -> (),
+	Destroy: () -> (),
+}
+
+export type MovementEngine = {
+	Start: () -> (),
+	SyncConfig: (self: any, cfg: EngineConfig) -> (),
+	Destroy: () -> (),
 }
 
 export type ToastItem = {

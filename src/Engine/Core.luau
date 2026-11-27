@@ -1,7 +1,6 @@
 --!strict
 -- Engine/Core.luau — Theme Presets, FastSignal, ConfigManager & PerformanceMonitor.
 
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local StatsService = game:GetService("Stats")
@@ -57,68 +56,33 @@ Core.RAINBOW_SEQUENCE = ColorSequence.new({
 
 function Core.CreateDefaultConfig(): EngineConfig
 	return {
-		Theme = "CyberRed",
-		RainbowBorderEnabled = true,
-		RainbowSpeed = 45,
-		AcrylicTransparency = 0.06,
-		ShowTelemetryHud = true,
-		MenuToggleKeybind = { Key = "RightControl", Mode = "Toggle" },
-
-		TargetLockEnabled = false,
-		AimKeybind = { Key = "MouseButton2", Mode = "Hold" },
-		StickyTarget = true,
-		TargetPart = "Head",
-		TargetPriority = "Crosshair",
-		Smoothness = 6,
-		PredictionEnabled = true,
-		PredictionFactor = 0.14,
-		ProjectileSpeed = 900,
-		GravityDropEnabled = false,
-		TeamCheck = true,
-		WallCheck = true,
-		AliveCheck = true,
-		FovRadius = 150,
-		FovMode = "Center",
-		ShowFovCircle = true,
-
-		EspEnabled = false,
-		EspKeybind = { Key = "None", Mode = "Toggle" },
-		EspTeamCheck = true,
-		CornerBoxEnabled = true,
-		ChamsEnabled = true,
-		ChamsDepthMode = "AlwaysOnTop",
-		ShowNameAndStuds = true,
-		HealthBarEnabled = true,
-		WeaponDisplayEnabled = true,
-		TracerEnabled = false,
-		TracerOrigin = "Bottom",
-		TargetLockLineEnabled = true,
-		MaxDistance = 1200,
-
-		HitboxExpanderEnabled = false,
-		HitboxScale = 5,
-		HitboxTransparency = 0.7,
-		HitboxPart = "HumanoidRootPart",
-
-		AutoParryEnabled = false,
-		ParryDistance = 15,
-		ParryReactionTime = 0.2,
-		AutoDodgeEnabled = false,
-		PingCompensationEnabled = true,
-		PingCompensationScale = 1.0,
-
-		StudioNpcTargets = false,
+		Theme = "CyberRed", RainbowBorderEnabled = true, RainbowSpeed = 45, AcrylicTransparency = 0.06,
+		ShowTelemetryHud = true, MenuToggleKeybind = { Key = "RightControl", Mode = "Toggle" },
+		TargetLockEnabled = false, AimKeybind = { Key = "MouseButton2", Mode = "Hold" },
+		StickyTarget = true, TargetPart = "Head", TargetPriority = "Crosshair",
+		Smoothness = 6, AimDeadzone = 2, PredictionEnabled = true, PredictionFactor = 0.14,
+		ProjectileSpeed = 900, GravityDropEnabled = false, TeamCheck = true, WallCheck = true,
+		AliveCheck = true, IgnoreForceField = true, TriggerbotEnabled = false, TriggerbotDelayMs = 50,
+		FovRadius = 150, FovMode = "Center", ShowFovCircle = true,
+		EspEnabled = false, EspKeybind = { Key = "None", Mode = "Toggle" }, EspTeamCheck = true,
+		CornerBoxEnabled = true, ChamsEnabled = true, ChamsDepthMode = "AlwaysOnTop",
+		ShowNameAndStuds = true, HealthBarEnabled = true, WeaponDisplayEnabled = true,
+		HeadDotEnabled = false, LookVectorEnabled = false, OffscreenArrowsEnabled = false,
+		TargetHudEnabled = true, ActiveListEnabled = true, TracerEnabled = false,
+		TracerOrigin = "Bottom", TargetLockLineEnabled = true, MaxDistance = 1200,
+		HitboxExpanderEnabled = false, HitboxScale = 5, HitboxTransparency = 0.7, HitboxPart = "HumanoidRootPart",
+		AutoParryEnabled = false, ParryDistance = 15, ParryReactionTime = 0.2,
+		AutoDodgeEnabled = false, PingCompensationEnabled = true, PingCompensationScale = 1.0,
+		SpeedEnabled = false, WalkSpeed = 24, JumpPowerEnabled = false, JumpPower = 65,
+		FlyEnabled = false, FlySpeed = 60, InfiniteJumpEnabled = false, NoclipEnabled = false,
+		AntiAfkEnabled = false, FullBrightEnabled = false, StudioNpcTargets = false,
 	}
 end
 
 function Core.CloneConfig(cfg: EngineConfig): EngineConfig
 	local copy: any = {}
 	for k, v in pairs(cfg :: any) do
-		if type(v) == "table" then
-			copy[k] = table.clone(v)
-		else
-			copy[k] = v
-		end
+		copy[k] = if type(v) == "table" then table.clone(v) else v
 	end
 	return copy :: EngineConfig
 end
@@ -133,6 +97,9 @@ function Core.MergeConfig(raw: { [string]: any }): EngineConfig
 					Mode = if v.Mode == "Hold" or v.Mode == "Toggle" then v.Mode else base[k].Mode,
 				}
 			elseif typeof(base[k]) == typeof(v) then
+				if (k == "Theme" and Core.THEME_PRESETS[v] == nil) or (type(v) == "number" and v ~= v) then
+					continue
+				end
 				base[k] = v
 			end
 		end
@@ -180,20 +147,30 @@ end
 local ConfigManager = {}
 ConfigManager.__index = ConfigManager
 
+local function patchConfig(base: EngineConfig, overrides: { [string]: any }): EngineConfig
+	local out = Core.CloneConfig(base)
+	local raw: any = out
+	for k, v in pairs(overrides) do
+		raw[k] = v
+	end
+	return out
+end
+
 local function buildPresets(): { [string]: EngineConfig }
 	local def = Core.CreateDefaultConfig()
-	local legit = Core.CloneConfig(def)
-	legit.Smoothness = 11
-	legit.FovRadius = 95
-	legit.StickyTarget = false
-	legit.HitboxExpanderEnabled = false
-
-	local rage = Core.CloneConfig(def)
-	rage.Smoothness = 1
-	rage.FovRadius = 320
-	rage.WallCheck = false
-	rage.HitboxExpanderEnabled = true
-	rage.HitboxScale = 8
+	local legit = patchConfig(def, {
+		Smoothness = 11, AimDeadzone = 4, FovRadius = 95, StickyTarget = false,
+		TriggerbotDelayMs = 90, HeadDotEnabled = true, ActiveListEnabled = false,
+		WalkSpeed = 20, JumpPower = 55, FlySpeed = 45, AntiAfkEnabled = true,
+	})
+	local rage = patchConfig(def, {
+		Smoothness = 1, AimDeadzone = 0, FovRadius = 320, WallCheck = false,
+		TriggerbotEnabled = true, TriggerbotDelayMs = 15, HeadDotEnabled = true,
+		LookVectorEnabled = true, OffscreenArrowsEnabled = true, HitboxExpanderEnabled = true,
+		HitboxScale = 8, SpeedEnabled = true, WalkSpeed = 32, JumpPowerEnabled = true,
+		JumpPower = 75, FlySpeed = 90, InfiniteJumpEnabled = true, AntiAfkEnabled = true,
+		FullBrightEnabled = true,
+	})
 	return { Default = def, Legit = legit, Rage = rage, Custom = Core.CloneConfig(def) }
 end
 
@@ -226,30 +203,17 @@ function ConfigManager:GetActiveProfileName(): string
 	return self._activeName
 end
 
+local function tryDecode(raw: any): EngineConfig?
+	if type(raw) ~= "string" then
+		return nil
+	end
+	local okDec, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+	return if okDec and type(decoded) == "table" then Core.MergeConfig(decoded) else nil
+end
+
 function ConfigManager:ReadStorage(profileName: string): EngineConfig?
-	local readFile = Utils.GetGlobalFn("readfile")
-	local isFile = Utils.GetGlobalFn("isfile")
-	local fileName = "CyberX_" .. profileName .. ".json"
-	if readFile and isFile then
-		local okExists, exists = pcall(isFile, fileName)
-		if okExists and exists then
-			local okRead, raw = pcall(readFile, fileName)
-			if okRead and type(raw) == "string" then
-				local okDec, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
-				if okDec and type(decoded) == "table" then
-					return Core.MergeConfig(decoded)
-				end
-			end
-		end
-	end
-	local attr = self._lp:GetAttribute("CyberX_Cfg_" .. profileName)
-	if type(attr) == "string" then
-		local okDec, decoded = pcall(HttpService.JSONDecode, HttpService, attr)
-		if okDec and type(decoded) == "table" then
-			return Core.MergeConfig(decoded)
-		end
-	end
-	return nil
+	return tryDecode(Utils.TryReadFile("CyberX_" .. profileName .. ".json"))
+		or tryDecode(self._lp:GetAttribute("CyberX_Cfg_" .. profileName))
 end
 
 function ConfigManager:SaveProfile(profileName: string): (boolean, string)
@@ -259,10 +223,7 @@ function ConfigManager:SaveProfile(profileName: string): (boolean, string)
 		return false, "Lỗi mã hóa JSON"
 	end
 	self._lp:SetAttribute("CyberX_Cfg_" .. profileName, json)
-	local writeFile = Utils.GetGlobalFn("writefile")
-	if writeFile then
-		pcall(writeFile, "CyberX_" .. profileName .. ".json", json)
-	end
+	Utils.TryWriteFile("CyberX_" .. profileName .. ".json", json)
 	return true, "Đã lưu profile " .. profileName
 end
 
@@ -284,27 +245,26 @@ function ConfigManager:ExportJson(): string
 end
 
 function ConfigManager:ImportJson(jsonStr: string): (boolean, EngineConfig?, string)
-	local ok, decoded = pcall(HttpService.JSONDecode, HttpService, jsonStr)
-	if not ok or type(decoded) ~= "table" then
+	local merged = tryDecode(jsonStr)
+	if merged == nil then
 		return false, nil, "JSON không hợp lệ"
 	end
-	self._config = Core.MergeConfig(decoded)
+	self._config = merged
 	return true, self._config, "Đã áp dụng cấu hình JSON"
+end
+
+local function resolvePingItem(): Instance?
+	local net = StatsService:FindFirstChild("Network")
+	local ss = if net then net:FindFirstChild("ServerStatsItem") else nil
+	return if ss then ss:FindFirstChild("Data Ping") else nil
 end
 
 -- CoreEngine (PerformanceMonitor + ConfigManager)
 function Core.NewCoreEngine()
 	local metrics: PerformanceMetrics = { FPS = 60, FrameLatencyMs = 16.6, PingMs = 0, MemoryMB = 0 }
 	local emaDt = 1 / 60
-	local pingItem: Instance? = nil
-	local network = StatsService:FindFirstChild("Network")
-	if network then
-		local serverStats = network:FindFirstChild("ServerStatsItem")
-		if serverStats then
-			pingItem = serverStats:FindFirstChild("Data Ping")
-		end
-	end
-
+	local pingItem = resolvePingItem()
+	local lastProbe = 0
 	local conn: RBXScriptConnection? = nil
 	local engine = {
 		ConfigManager = Core.NewConfigManager(),
@@ -321,6 +281,13 @@ function Core.NewCoreEngine()
 				metrics.FPS = math.round(1 / emaDt)
 				metrics.FrameLatencyMs = emaDt * 1000
 				metrics.MemoryMB = math.round(gcinfo() / 1024)
+				if pingItem == nil then
+					local now = os.clock()
+					if now - lastProbe >= 1 then
+						lastProbe = now
+						pingItem = resolvePingItem()
+					end
+				end
 				if pingItem ~= nil then
 					local ok, val = pcall(function()
 						return (pingItem :: any):GetValue()

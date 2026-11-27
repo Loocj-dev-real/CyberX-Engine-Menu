@@ -14,19 +14,27 @@ CyberX-Engine-Menu/
 └── src/
     ├── Shared/
     │   ├── Types.luau                # Kiểu dữ liệu --!strict dùng chung
-    │   └── Utils.luau                # Tiện ích dùng chung (GuiParent, Input, Clipboard, Clamp)
+    │   └── Utils.luau                # Bọc an toàn executor API (GuiParent, File, VIM, Clipboard, Input)
     ├── Engine/
     │   ├── MiniReact.luau            # React-Lua Reconciler + Hooks gọn nhẹ
     │   ├── Core.luau                 # Theme Presets, FastSignal, ConfigManager, PerfMonitor
-    │   ├── Combat.luau               # Aimbot, Prediction, Wall/Team Check, Hitbox, Auto Parry
-    │   └── Telemetry.luau            # Dynamic FOV, Chams, 2D Corner Box, Health Bar, Tracers
+    │   ├── Combat.luau               # Aimbot, Triggerbot, Prediction, Hitbox, Auto Parry & Dodge
+    │   ├── Telemetry.luau            # Dynamic FOV, Chams, 2D Box, Target HUD, Active List, Tracers
+    │   └── Movement.luau             # Speed, JumpPower, Fly, Infinite Jump, Noclip, Anti-AFK, FullBright
     ├── UI/
-    │   ├── FeatureCatalog.luau       # Danh mục 5 Tab & Search Bar
+    │   ├── FeatureCatalog.luau       # Danh mục 6 Tab & Search Bar
     │   ├── Components.luau           # Toggle, Slider, Dropdown, Keybind, Toast, ConfigPanel
-    │   └── App.luau                  # CyberXApp & Bootstrap
+    │   └── App.luau                  # CyberXApp, Active List Sync, Reset/Unload & Bootstrap
     └── Client/
         └── Init.client.luau          # LocalScript điểm vào
 ```
+
+## Tính năng chính
+
+- **Combat & Defense**: Target Lock (Prediction + Gravity Drop + Raycast Wall Check), Triggerbot, Hitbox Expander, Auto Parry & Auto Dodge.
+- **Visuals & Telemetry**: Highlight Chams, 2D Corner Box, Health Bar, Tracers, Target HUD và Active Module List.
+- **Movement & World**: WalkSpeed, JumpPower, Fly, Infinite Jump, Noclip, Anti-AFK và FullBright (khôi phục sạch trạng thái khi tắt/Unload).
+- **Config & Lifecycle**: Profile (`Default` / `Legit` / `Rage` / `Custom`), JSON Import/Export, Reset Default và Unload Script dọn sạch toàn bộ Engine & GUI.
 
 ## Cách sử dụng
 

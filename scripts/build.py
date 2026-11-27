@@ -15,6 +15,7 @@ MODULE_ORDER = [
     ("Engine/Core", "src/Engine/Core.luau"),
     ("Engine/Combat", "src/Engine/Combat.luau"),
     ("Engine/Telemetry", "src/Engine/Telemetry.luau"),
+    ("Engine/Movement", "src/Engine/Movement.luau"),
     ("UI/FeatureCatalog", "src/UI/FeatureCatalog.luau"),
     ("UI/Components", "src/UI/Components.luau"),
     ("UI/App", "src/UI/App.luau"),
@@ -27,6 +28,7 @@ REQUIRE_MAP = {
     'Core': '__M["Engine/Core"]',
     'Combat': '__M["Engine/Combat"]',
     'Telemetry': '__M["Engine/Telemetry"]',
+    'Movement': '__M["Engine/Movement"]',
     'Catalog': '__M["UI/FeatureCatalog"]',
     'Components': '__M["UI/Components"]',
 }
@@ -45,18 +47,23 @@ def transform_module(mod_name: str, raw: str) -> str:
         if 'WaitForChild("CyberX")' in line or 'local CyberX =' in line or 'local Shared =' in line or 'local Engine =' in line or 'local ReplicatedStorage = game:GetService("ReplicatedStorage")' in line:
             continue
 
-        # Thay thế require(...) sang __M[...]
+        # Thay thế require(...) sang __M[...] (bỏ local Types vì đã hoist lên top-level)
         m = re.match(r'^local\s+(\w+)\s*=\s*require\(', s)
         if m:
             var_name = m.group(1)
+            if var_name == "Types":
+                continue
             if var_name in REQUIRE_MAP:
                 out_lines.append(f"\tlocal {var_name} = {REQUIRE_MAP[var_name]}")
                 continue
 
-        # Bỏ export type trong closure (giữ ở top-level từ Types.luau)
-        if mod_name != "Shared/Types" and s.startswith("export type "):
-            out_lines.append("\t" + s.replace("export type ", "type ", 1))
-            continue
+        # Bỏ alias type X = Types.X và export type trong closure (giữ ở top-level từ Types.luau)
+        if mod_name != "Shared/Types":
+            if re.match(r'^type\s+\w+(?:<[^>]+>)?\s*=\s*Types\.\w+(?:<[^>]+>)?$', s):
+                continue
+            if s.startswith("export type "):
+                out_lines.append("\t" + s.replace("export type ", "type ", 1))
+                continue
 
         out_lines.append("\t" + line if line != "" else "")
 

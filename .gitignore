@@ -7,3 +7,5 @@
 .DS_Store
 Thumbs.db
 sourcemap.json
+__pycache__/
+*.pyc
