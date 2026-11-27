@@ -1,12 +1,7 @@
 --!strict
---[=[
-	Client/Init.client.luau
-	Điểm vào LocalScript chạy trong StarterPlayerScripts.
-]=]
+-- Client/Init.client.luau — Điểm vào LocalScript.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CyberX = ReplicatedStorage:WaitForChild("CyberX")
-local UI = CyberX:WaitForChild("UI")
-local App = require(UI:WaitForChild("App"))
+local App = require(ReplicatedStorage:WaitForChild("CyberX"):WaitForChild("UI"):WaitForChild("App"))
 
 App.Bootstrap()

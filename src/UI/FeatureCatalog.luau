@@ -1,664 +1,94 @@
 --!strict
---[=[
-	UI/FeatureCatalog.luau
-	Danh mục 5 Tab và toàn bộ cấu hình tính năng phục vụ Global Search Bar.
-]=]
+-- UI/FeatureCatalog.luau — Danh mục Tab & Control phục vụ render và tìm kiếm toàn cục.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CyberXFolder = ReplicatedStorage:WaitForChild("CyberX")
-local SharedFolder = CyberXFolder:WaitForChild("Shared")
-local Types = require(SharedFolder:WaitForChild("Types"))
+local Types = require(ReplicatedStorage:WaitForChild("CyberX"):WaitForChild("Shared"):WaitForChild("Types"))
 
-export type PropsTable = Types.PropsTable
-export type RefObject<T> = Types.RefObject<T>
-export type RefCallback = Types.RefCallback
-export type RefValue = Types.RefValue
-export type CleanupFn = Types.CleanupFn
-export type EffectCallback = Types.EffectCallback
-export type EventMarker = Types.EventMarker
-export type ChangeMarker = Types.ChangeMarker
-export type FragmentSymbol = Types.FragmentSymbol
-export type RefSymbol = Types.RefSymbol
-export type ReactElement = Types.ReactElement
-export type MountHandle = Types.MountHandle
-export type MiniReactAPI = Types.MiniReactAPI
-
-export type ThemeId = Types.ThemeId
-export type KeybindMode = Types.KeybindMode
-export type ToastKind = Types.ToastKind
-export type TabId = Types.TabId
-export type ProfileName = Types.ProfileName
-export type FOVPositionMode = Types.FOVPositionMode
-export type TargetPartMode = Types.TargetPartMode
-export type TargetPriorityMode = Types.TargetPriorityMode
-export type HitboxPartMode = Types.HitboxPartMode
-export type TracerOriginMode = Types.TracerOriginMode
-export type ChamsDepthMode = Types.ChamsDepthMode
-export type KeybindSetting = Types.KeybindSetting
-export type ThemePalette = Types.ThemePalette
-export type EngineConfig = Types.EngineConfig
-export type ToastItem = Types.ToastItem
-export type PerformanceMetrics = Types.PerformanceMetrics
-export type FastConnection = Types.FastConnection
-export type FastSignal<T...> = Types.FastSignal<T...>
-export type EventBus = Types.EventBus
-export type ConfigManager = Types.ConfigManager
-export type PerformanceMonitor = Types.PerformanceMonitor
-export type CoreEngine = Types.CoreEngine
-export type LockedTargetSnapshot = Types.LockedTargetSnapshot
-export type CombatState = Types.CombatState
-export type CombatEngine = Types.CombatEngine
-export type TelemetryEngine = Types.TelemetryEngine
-
+type TabId = Types.TabId
 
 export type TabMeta = {
 	id: TabId,
 	label: string,
-	icon: string,
-	subtitle: string,
 }
 
-local TAB_LIST: { TabMeta } = {
-	{
-		id = "Combat",
-		label = "Combat & Aim",
-		icon = "◎",
-		subtitle = "Target Lock, Prediction, Gravity Drop & Bộ lọc mục tiêu",
-	},
-	{
-		id = "Visuals",
-		label = "Visuals & ESP",
-		icon = "◈",
-		subtitle = "2D Corner Box, Highlight Chams, Thanh máu, Vũ khí & Tracers",
-	},
-	{
-		id = "Defense",
-		label = "Hitbox & Defense",
-		icon = "🛡",
-		subtitle = "Hitbox Expander 1x-10x, Auto Parry & Bù trễ Ping",
-	},
-	{
-		id = "Config",
-		label = "Profiles & Config",
-		icon = "⚙",
-		subtitle = "Quản lý Profile Default / Legit / Rage & Nhập/Xuất JSON",
-	},
-	{
-		id = "Settings",
-		label = "Settings & Theme",
-		icon = "✦",
-		subtitle = "4 Theme Presets, Viền Cầu Vồng, Glass & Phím tắt Menu",
-	},
+export type ControlDef = {
+	id: string,
+	tab: TabId,
+	section: string,
+	kind: "Toggle" | "Slider" | "Dropdown" | "Keybind",
+	label: string,
+	key: string,
+	keywords: string,
+	min: number?,
+	max: number?,
+	step: number?,
+	decimals: number?,
+	suffix: string?,
+	options: { string }?,
 }
 
-local FEATURE_CATALOG: { FeatureDef } = {
-	-- --------------------------------------------------------------------
-	-- TAB 1: COMBAT & AIM
-	-- --------------------------------------------------------------------
-	{
-		id = "target_lock_toggle",
-		tabId = "Combat",
-		section = "Điều Khiển Target Lock",
-		kind = "Toggle",
-		label = "Target Lock (Khóa Mục Tiêu)",
-		description = "Bật hệ thống hỗ trợ ngắm & khóa mục tiêu mượt chuẩn Camera RenderStep.",
-		keywords = "target lock aimbot combat aim master",
-		badge = "CORE",
-		configKey = "TargetLockEnabled",
-	},
-	{
-		id = "aim_keybind",
-		tabId = "Combat",
-		section = "Điều Khiển Target Lock",
-		kind = "Keybind",
-		label = "Phím kích hoạt (Hold / Toggle)",
-		description = "Hỗ trợ bàn phím, MouseButton2 (Chuột phải) hoặc để trống để luôn khóa.",
-		keywords = "keybind hold toggle mousebutton2 rmb phim tat",
-		configKey = "AimKeybind",
-	},
-	{
-		id = "sticky_target",
-		tabId = "Combat",
-		section = "Điều Khiển Target Lock",
-		kind = "Toggle",
-		label = "Sticky Target (Giữ Mục Tiêu)",
-		description = "Giữ khóa mục tiêu hiện tại trong vùng FOV mở rộng cho tới khi hạ gục hoặc mất tầm nhìn.",
-		keywords = "sticky target lock giu muc tieu",
-		configKey = "StickyTarget",
-	},
-	{
-		id = "target_part_dropdown",
-		tabId = "Combat",
-		section = "Mục Tiêu & Độ Mượt Camera",
-		kind = "Dropdown",
-		label = "Target Part (Bộ Phận Ngắm)",
-		description = "Chọn vùng cơ thể ưu tiên khóa trên nhân vật mục tiêu.",
-		keywords = "target part head uppertorso humanoidrootpart nearest random",
-		configKey = "TargetPart",
-		options = { "Head", "UpperTorso", "HumanoidRootPart", "Nearest", "Random" },
-	},
-	{
-		id = "priority_dropdown",
-		tabId = "Combat",
-		section = "Mục Tiêu & Độ Mượt Camera",
-		kind = "Dropdown",
-		label = "Priority (Tiêu Chí Ưu Tiên)",
-		description = "Sắp xếp mục tiêu theo khoảng cách tâm ngắm, khoảng cách thực hoặc máu thấp nhất.",
-		keywords = "priority crosshair distance lowesthp uu tien",
-		configKey = "TargetPriority",
-		options = { "Crosshair", "Distance", "LowestHP" },
-	},
-	{
-		id = "smoothness_slider",
-		tabId = "Combat",
-		section = "Mục Tiêu & Độ Mượt Camera",
-		kind = "Slider",
-		label = "Smoothness (Độ Mượt Camera)",
-		description = "1 = khóa tức thì, giá trị càng lớn xoay Camera Lerp càng tự nhiên.",
-		keywords = "smoothness do muot camera lerp legit",
-		configKey = "Smoothness",
-		min = 1,
-		max = 20,
-		step = 0.5,
-		decimals = 1,
-		suffix = "",
-	},
-	{
-		id = "prediction_toggle",
-		tabId = "Combat",
-		section = "Dự Đoán Quỹ Đạo & Trọng Lực",
-		kind = "Toggle",
-		label = "Prediction (Dự Đoán Chuyển Động)",
-		description = "Tính toán vận tốc AssemblyLinearVelocity của mục tiêu để đón đầu chính xác.",
-		keywords = "prediction velocity du doan don dau",
-		configKey = "PredictionEnabled",
-	},
-	{
-		id = "prediction_factor",
-		tabId = "Combat",
-		section = "Dự Đoán Quỹ Đạo & Trọng Lực",
-		kind = "Slider",
-		label = "Hệ số Prediction (Giây)",
-		description = "Độ lệch thời gian đón trước cộng thêm khi mục tiêu di chuyển nhanh.",
-		keywords = "prediction factor giay lead time",
-		configKey = "PredictionFactor",
-		min = 0,
-		max = 0.5,
-		step = 0.01,
-		decimals = 2,
-		suffix = "s",
-	},
-	{
-		id = "projectile_speed",
-		tabId = "Combat",
-		section = "Dự Đoán Quỹ Đạo & Trọng Lực",
-		kind = "Slider",
-		label = "Tốc độ đạn (0 = Hitscan)",
-		description = "Dùng cho game bắn đạn bay 2 bước quỹ đạo; đặt 0 nếu dùng vũ khí tia tức thì.",
-		keywords = "projectile speed bullet speed hitscan toc do dan",
-		configKey = "ProjectileSpeed",
-		min = 0,
-		max = 1500,
-		step = 25,
-		decimals = 0,
-		suffix = " st/s",
-	},
-	{
-		id = "gravity_drop_toggle",
-		tabId = "Combat",
-		section = "Dự Đoán Quỹ Đạo & Trọng Lực",
-		kind = "Toggle",
-		label = "Gravity Drop (Bù Rơi Trọng Lực)",
-		description = "Tự động nâng góc ngắm bù độ rơi parabol theo Workspace.Gravity.",
-		keywords = "gravity drop ballistic trong luc bu roi",
-		configKey = "GravityDropEnabled",
-	},
-	{
-		id = "team_check_toggle",
-		tabId = "Combat",
-		section = "Bộ Lọc & Vùng FOV",
-		kind = "Toggle",
-		label = "Team Check (Bỏ Qua Đồng Đội)",
-		description = "Không khóa vào người chơi cùng Team hoặc TeamColor (tự thích ứng FFA).",
-		keywords = "team check dong doi friendly",
-		configKey = "TeamCheck",
-	},
-	{
-		id = "wall_check_toggle",
-		tabId = "Combat",
-		section = "Bộ Lọc & Vùng FOV",
-		kind = "Toggle",
-		label = "Wall Check (Kiểm Tra Vật Cản)",
-		description = "Bắn tia Raycast kiểm tra đường nhìn, tự bỏ qua vùng trong suốt không va chạm.",
-		keywords = "wall check raycast visibility vat can tuong",
-		configKey = "WallCheck",
-	},
-	{
-		id = "fov_radius_slider",
-		tabId = "Combat",
-		section = "Bộ Lọc & Vùng FOV",
-		kind = "Slider",
-		label = "FOV Radius (Bán Kính Vòng Ngắm)",
-		description = "Phạm vi pixel quét mục tiêu quanh tâm ngắm hoặc con trỏ chuột.",
-		keywords = "fov radius ban kinh pixel tam ngam",
-		configKey = "FovRadius",
-		min = 30,
-		max = 500,
-		step = 5,
-		decimals = 0,
-		suffix = " px",
-	},
-	{
-		id = "fov_mode_dropdown",
-		tabId = "Combat",
-		section = "Bộ Lọc & Vùng FOV",
-		kind = "Dropdown",
-		label = "FOV Mode (Vị Trí Tâm FOV)",
-		description = "Đặt vòng FOV cố định tại giữa màn hình (Center) hoặc bám theo chuột (Mouse).",
-		keywords = "fov mode center mouse origin tam",
-		configKey = "FovMode",
-		options = { "Center", "Mouse" },
-	},
-	{
-		id = "show_fov_circle",
-		tabId = "Combat",
-		section = "Bộ Lọc & Vùng FOV",
-		kind = "Toggle",
-		label = "Hiển thị vòng FOV động trên HUD",
-		description = "Vẽ vòng tròn FOV phát sáng và đổi màu xanh khi đã khóa trúng mục tiêu.",
-		keywords = "fov circle show ring glow overlay",
-		badge = "LIVE",
-		configKey = "ShowFovCircle",
-	},
+local Catalog = {}
 
-	-- --------------------------------------------------------------------
-	-- TAB 2: VISUALS & ESP
-	-- --------------------------------------------------------------------
-	{
-		id = "esp_master_toggle",
-		tabId = "Visuals",
-		section = "Điều Khiển Visuals & ESP",
-		kind = "Toggle",
-		label = "ESP Master Toggle (Bật/Tắt ESP)",
-		description = "Kích hoạt lớp phủ định vị Object Pool siêu nhẹ không sinh rác RenderStepped.",
-		keywords = "esp visuals master overlay sirius",
-		badge = "PRO",
-		configKey = "EspEnabled",
-	},
-	{
-		id = "esp_keybind",
-		tabId = "Visuals",
-		section = "Điều Khiển Visuals & ESP",
-		kind = "Keybind",
-		label = "Phím tắt nhanh ESP",
-		description = "Bấm để bật/tắt hoặc giữ nhanh toàn bộ hiển thị ESP.",
-		keywords = "esp keybind shortcut f1 phim tat",
-		configKey = "EspKeybind",
-	},
-	{
-		id = "esp_team_check",
-		tabId = "Visuals",
-		section = "Điều Khiển Visuals & ESP",
-		kind = "Toggle",
-		label = "Bỏ qua đồng đội trên ESP",
-		description = "Chỉ hiển thị khung ESP và Chams cho kẻ địch (tránh rối màn hình).",
-		keywords = "esp team check dong doi",
-		configKey = "EspTeamCheck",
-	},
-	{
-		id = "corner_box_toggle",
-		tabId = "Visuals",
-		section = "Khung 2D & Highlight Chams",
-		kind = "Toggle",
-		label = "2D Corner Box (Khung 8 Góc)",
-		description = "Vẽ khung 8 góc sắc nét kèm chống lật hộp khi mục tiêu tiến sát Camera.",
-		keywords = "2d corner box khung esp",
-		configKey = "CornerBoxEnabled",
-	},
-	{
-		id = "chams_toggle",
-		tabId = "Visuals",
-		section = "Khung 2D & Highlight Chams",
-		kind = "Toggle",
-		label = "Highlight Chams (Phủ Sáng Xuyên Tường)",
-		description = "Tự động giới hạn tối đa 30 Highlight gần nhất để đảm bảo ổn định Roblox Engine.",
-		keywords = "highlight chams glow xuyen tuong",
-		configKey = "ChamsEnabled",
-	},
-	{
-		id = "chams_depth_mode",
-		tabId = "Visuals",
-		section = "Khung 2D & Highlight Chams",
-		kind = "Dropdown",
-		label = "Chế độ hiển thị Chams",
-		description = "AlwaysOnTop hiển thị xuyên tường; Occluded chỉ sáng phần không bị che.",
-		keywords = "chams depth mode alwaysontop occluded",
-		configKey = "ChamsDepthMode",
-		options = { "AlwaysOnTop", "Occluded" },
-	},
-	{
-		id = "name_studs_toggle",
-		tabId = "Visuals",
-		section = "Thông Tin Mục Tiêu & Tia Dẫn",
-		kind = "Toggle",
-		label = "Name & Studs (Tên & Khoảng Cách)",
-		description = "Hiển thị tên hiển thị kèm khoảng cách thực tế (studs) phía trên mục tiêu.",
-		keywords = "name studs distance khoang cach ten",
-		configKey = "ShowNameAndStuds",
-	},
-	{
-		id = "hp_bar_toggle",
-		tabId = "Visuals",
-		section = "Thông Tin Mục Tiêu & Tia Dẫn",
-		kind = "Toggle",
-		label = "HP Bar (Thanh Máu Dọc Mượt)",
-		description = "Thanh máu nội suy mượt chuyển sắc Xanh -> Vàng -> Đỏ theo tỉ lệ HP.",
-		keywords = "hp bar health bar thanh mau",
-		configKey = "HealthBarEnabled",
-	},
-	{
-		id = "weapon_display_toggle",
-		tabId = "Visuals",
-		section = "Thông Tin Mục Tiêu & Tia Dẫn",
-		kind = "Toggle",
-		label = "Weapon Display (Hiển Thị Vũ Khí)",
-		description = "Theo dõi Tool đang cầm qua sự kiện (0 FindFirstChild mỗi frame).",
-		keywords = "weapon display tool vu khi",
-		configKey = "WeaponDisplayEnabled",
-	},
-	{
-		id = "tracers_toggle",
-		tabId = "Visuals",
-		section = "Thông Tin Mục Tiêu & Tia Dẫn",
-		kind = "Toggle",
-		label = "Tracers (Tia Dẫn Hướng)",
-		description = "Vẽ đường nối từ điểm neo màn hình đến vị trí mục tiêu.",
-		keywords = "tracers line tia dan huong",
-		configKey = "TracerEnabled",
-	},
-	{
-		id = "tracer_origin_dropdown",
-		tabId = "Visuals",
-		section = "Thông Tin Mục Tiêu & Tia Dẫn",
-		kind = "Dropdown",
-		label = "Điểm xuất phát Tracer",
-		description = "Chọn gốc tia từ đáy màn hình (Bottom), tâm (Center) hoặc chuột (Mouse).",
-		keywords = "tracer origin bottom center mouse",
-		configKey = "TracerOrigin",
-		options = { "Bottom", "Center", "Mouse" },
-	},
-	{
-		id = "target_lock_line_toggle",
-		tabId = "Visuals",
-		section = "Thông Tin Mục Tiêu & Tia Dẫn",
-		kind = "Toggle",
-		label = "Đường khóa mục tiêu từ tâm FOV",
-		description = "Nối trực tiếp tâm vòng FOV tới mục tiêu ưu tiên hoặc đang bị khóa.",
-		keywords = "target lock line fov snapline",
-		configKey = "TargetLockLineEnabled",
-	},
-	{
-		id = "max_distance_slider",
-		tabId = "Visuals",
-		section = "Thông Tin Mục Tiêu & Tia Dẫn",
-		kind = "Slider",
-		label = "Max Distance (Tầm Quét Tối Đa)",
-		description = "Giới hạn cự ly hiển thị ESP tính theo đơn vị studs.",
-		keywords = "max distance studs tam quet khoang cach",
-		configKey = "MaxDistance",
-		min = 100,
-		max = 3000,
-		step = 50,
-		decimals = 0,
-		suffix = " studs",
-	},
+Catalog.TABS = {
+	{ id = "Combat", label = "Combat & Aim" },
+	{ id = "Visuals", label = "Visuals & ESP" },
+	{ id = "Defense", label = "Hitbox & Defense" },
+	{ id = "Config", label = "Profiles & Config" },
+	{ id = "Settings", label = "Settings & Theme" },
+} :: { TabMeta }
 
-	-- --------------------------------------------------------------------
-	-- TAB 3: HITBOX & DEFENSE
-	-- --------------------------------------------------------------------
-	{
-		id = "hitbox_expander_toggle",
-		tabId = "Defense",
-		section = "Hitbox Expander (Mở Rộng Vùng Đánh)",
-		kind = "Toggle",
-		label = "Hitbox Expander Toggle",
-		description = "Mở rộng kích thước vùng trúng đòn của địch và khôi phục 100% thông số gốc khi tắt.",
-		keywords = "hitbox expander toggle mo rong vung danh",
-		badge = "HITBOX",
-		configKey = "HitboxExpanderEnabled",
-	},
-	{
-		id = "hitbox_scale_slider",
-		tabId = "Defense",
-		section = "Hitbox Expander (Mở Rộng Vùng Đánh)",
-		kind = "Slider",
-		label = "Multiplier (Hệ Số Mở Rộng 1x-10x)",
-		description = "Phóng đại kích thước Part mục tiêu từ 1x (gốc) đến tối đa 10x.",
-		keywords = "hitbox multiplier scale 1x 10x kich thuoc",
-		configKey = "HitboxScale",
-		min = 1,
-		max = 10,
-		step = 0.5,
-		decimals = 1,
-		suffix = "x",
-	},
-	{
-		id = "hitbox_transparency_slider",
-		tabId = "Defense",
-		section = "Hitbox Expander (Mở Rộng Vùng Đánh)",
-		kind = "Slider",
-		label = "Hitbox Transparency (Độ Trong Suốt)",
-		description = "Điều chỉnh độ mờ của hộp Hitbox ForceField hiển thị trên kẻ địch.",
-		keywords = "hitbox transparency do trong suot",
-		configKey = "HitboxTransparency",
-		min = 0,
-		max = 1,
-		step = 0.05,
-		decimals = 2,
-		suffix = "",
-	},
-	{
-		id = "hitbox_part_dropdown",
-		tabId = "Defense",
-		section = "Hitbox Expander (Mở Rộng Vùng Đánh)",
-		kind = "Dropdown",
-		label = "Bộ phận mở rộng Hitbox",
-		description = "Chọn bộ phận cơ thể sẽ được phóng to khi bật Hitbox Expander.",
-		keywords = "hitbox part humanoidrootpart head uppertorso",
-		configKey = "HitboxPart",
-		options = { "HumanoidRootPart", "Head", "UpperTorso" },
-	},
-	{
-		id = "auto_parry_toggle",
-		tabId = "Defense",
-		section = "Auto Parry & Phòng Thủ Thông Minh",
-		kind = "Toggle",
-		label = "Auto Parry Toggle (Tự Động Đỡ Đòn)",
-		description = "Theo dõi vật thể bay hướng về người chơi và kích hoạt đỡ đòn đúng thời điểm.",
-		keywords = "auto parry defense do don ball projectile",
-		badge = "DEFENSE",
-		configKey = "AutoParryEnabled",
-	},
-	{
-		id = "parry_distance_slider",
-		tabId = "Defense",
-		section = "Auto Parry & Phòng Thủ Thông Minh",
-		kind = "Slider",
-		label = "Parry Distance (Khoảng Cách Đỡ)",
-		description = "Ngưỡng khoảng cách bề mặt dự phòng (studs) để kích hoạt đỡ đòn ngay lập tức.",
-		keywords = "parry distance studs khoang cach do don",
-		configKey = "ParryDistance",
-		min = 4,
-		max = 40,
-		step = 1,
-		decimals = 0,
-		suffix = " studs",
-	},
-	{
-		id = "parry_reaction_slider",
-		tabId = "Defense",
-		section = "Auto Parry & Phòng Thủ Thông Minh",
-		kind = "Slider",
-		label = "Thời gian phản xạ Parry (TTI)",
-		description = "Ngưỡng thời gian trước va chạm (giây) để tự kích hoạt đỡ đòn.",
-		keywords = "parry reaction time to impact thoi gian phan xa",
-		configKey = "ParryReactionTime",
-		min = 0.05,
-		max = 0.6,
-		step = 0.01,
-		decimals = 2,
-		suffix = "s",
-	},
-	{
-		id = "auto_dodge_toggle",
-		tabId = "Defense",
-		section = "Auto Parry & Phòng Thủ Thông Minh",
-		kind = "Toggle",
-		label = "Auto Dodge (Né Đòn Ngang Thông Minh)",
-		description = "Tự động dò vật cản hai bên và bước né khỏi quỹ đạo vật thể đang lao tới.",
-		keywords = "auto dodge ne don smart evade",
-		configKey = "AutoDodgeEnabled",
-	},
-	{
-		id = "ping_compensation_toggle",
-		tabId = "Defense",
-		section = "Bù Trễ Mạng (Ping Compensation)",
-		kind = "Toggle",
-		label = "Ping Compensation (Bù Trễ Ping Thực)",
-		description = "Áp dụng Data Ping thực tế cho cả Prediction Aimbot và tính thời điểm Auto Parry.",
-		keywords = "ping compensation network latency do tre mang",
-		configKey = "PingCompensationEnabled",
-	},
-	{
-		id = "ping_scale_slider",
-		tabId = "Defense",
-		section = "Bù Trễ Mạng (Ping Compensation)",
-		kind = "Slider",
-		label = "Hệ số nhân bù Ping",
-		description = "Tinh chỉnh mức độ bù độ trễ mạng (1.0x = đúng theo Ping thực tế).",
-		keywords = "ping scale multiplier he so ping",
-		configKey = "PingCompensationScale",
-		min = 0,
-		max = 2.0,
-		step = 0.1,
-		decimals = 1,
-		suffix = "x",
-	},
+Catalog.ITEMS = {
+	-- TAB 1: COMBAT
+	{ id = "c_lock", tab = "Combat", section = "Target Lock", kind = "Toggle", label = "Target Lock", key = "TargetLockEnabled", keywords = "aimbot lock target" },
+	{ id = "c_key", tab = "Combat", section = "Target Lock", kind = "Keybind", label = "Aim Keybind", key = "AimKeybind", keywords = "keybind hold toggle" },
+	{ id = "c_sticky", tab = "Combat", section = "Target Lock", kind = "Toggle", label = "Sticky Target", key = "StickyTarget", keywords = "sticky keep" },
+	{ id = "c_part", tab = "Combat", section = "Targeting", kind = "Dropdown", label = "Target Part", key = "TargetPart", keywords = "head torso nearest random", options = { "Head", "UpperTorso", "HumanoidRootPart", "Nearest", "Random" } },
+	{ id = "c_prio", tab = "Combat", section = "Targeting", kind = "Dropdown", label = "Priority", key = "TargetPriority", keywords = "crosshair distance hp", options = { "Crosshair", "Distance", "LowestHP" } },
+	{ id = "c_smooth", tab = "Combat", section = "Targeting", kind = "Slider", label = "Smoothness", key = "Smoothness", keywords = "smooth lerp", min = 1, max = 20, step = 1, decimals = 0, suffix = "" },
+	{ id = "c_pred", tab = "Combat", section = "Prediction & Checks", kind = "Toggle", label = "Velocity Prediction", key = "PredictionEnabled", keywords = "prediction velocity" },
+	{ id = "c_pred_f", tab = "Combat", section = "Prediction & Checks", kind = "Slider", label = "Prediction Factor", key = "PredictionFactor", keywords = "lead factor", min = 0, max = 0.4, step = 0.01, decimals = 2, suffix = "s" },
+	{ id = "c_proj_spd", tab = "Combat", section = "Prediction & Checks", kind = "Slider", label = "Projectile Speed", key = "ProjectileSpeed", keywords = "ballistic speed", min = 100, max = 2500, step = 50, decimals = 0, suffix = "" },
+	{ id = "c_grav", tab = "Combat", section = "Prediction & Checks", kind = "Toggle", label = "Gravity Drop Compensation", key = "GravityDropEnabled", keywords = "gravity drop" },
+	{ id = "c_team", tab = "Combat", section = "Prediction & Checks", kind = "Toggle", label = "Team Check", key = "TeamCheck", keywords = "team check" },
+	{ id = "c_wall", tab = "Combat", section = "Prediction & Checks", kind = "Toggle", label = "Wall Check (Raycast)", key = "WallCheck", keywords = "wall visibility raycast" },
+	{ id = "c_fov_show", tab = "Combat", section = "FOV Circle", kind = "Toggle", label = "Show FOV Circle", key = "ShowFovCircle", keywords = "fov circle" },
+	{ id = "c_fov_r", tab = "Combat", section = "FOV Circle", kind = "Slider", label = "FOV Radius", key = "FovRadius", keywords = "fov radius", min = 30, max = 500, step = 5, decimals = 0, suffix = "px" },
+	{ id = "c_fov_m", tab = "Combat", section = "FOV Circle", kind = "Dropdown", label = "FOV Anchor", key = "FovMode", keywords = "mouse center", options = { "Center", "Mouse" } },
 
-	-- --------------------------------------------------------------------
-	-- TAB 5: SETTINGS & THEME
-	-- --------------------------------------------------------------------
-	{
-		id = "theme_select_dropdown",
-		tabId = "Settings",
-		section = "Chủ Đề & Kính Acrylic Glassmorphism",
-		kind = "Dropdown",
-		label = "4 Theme Presets",
-		description = "Đồng bộ màu toàn bộ UI, FOV Circle, 2D Corner Box, Chams & Tracers.",
-		keywords = "theme preset cyber red fluent violet sirius emerald arctic cyan mau sac",
-		badge = "4 THEME",
-		configKey = "Theme",
-		options = { "Cyber Red", "Fluent Violet", "Sirius Emerald", "Arctic Cyan" },
-	},
-	{
-		id = "glass_transparency_slider",
-		tabId = "Settings",
-		section = "Chủ Đề & Kính Acrylic Glassmorphism",
-		kind = "Slider",
-		label = "Glass Transparency (Độ Trong Suốt)",
-		description = "Điều chỉnh độ mờ nền kính tối Acrylic của cửa sổ chính.",
-		keywords = "glass acrylic transparency opacity do trong suot",
-		configKey = "AcrylicTransparency",
-		min = 0.02,
-		max = 0.45,
-		step = 0.01,
-		decimals = 2,
-		suffix = "",
-	},
-	{
-		id = "rainbow_border_toggle",
-		tabId = "Settings",
-		section = "Viền Gradient Cầu Vồng",
-		kind = "Toggle",
-		label = "Rainbow Border Toggle (Viền Cầu Vồng)",
-		description = "Bật/tắt viền chuyển sắc #9333ea -> #db2777 -> #ef4444 quanh Menu.",
-		keywords = "rainbow border gradient vien cau vong",
-		configKey = "RainbowBorderEnabled",
-	},
-	{
-		id = "rainbow_speed_slider",
-		tabId = "Settings",
-		section = "Viền Gradient Cầu Vồng",
-		kind = "Slider",
-		label = "Rainbow Border Speed (Tốc Độ Xoay)",
-		description = "Tốc độ quay góc Gradient cầu vồng mỗi giây (độ/giây).",
-		keywords = "rainbow speed gradient rotation toc do xoay",
-		configKey = "RainbowSpeed",
-		min = 0,
-		max = 180,
-		step = 5,
-		decimals = 0,
-		suffix = "°/s",
-	},
-	{
-		id = "menu_toggle_keybind",
-		tabId = "Settings",
-		section = "Phím Tắt & Tiện Ích Studio",
-		kind = "Keybind",
-		label = "Menu Toggle Keybind (Ẩn/Hiện Menu)",
-		description = "Nhấn phím này bất cứ lúc nào để ẩn hoặc mở lại CYBER X Menu.",
-		keywords = "menu toggle keybind rightshift hide show an hien",
-		configKey = "MenuToggleKeybind",
-	},
-	{
-		id = "telemetry_hud_toggle",
-		tabId = "Settings",
-		section = "Phím Tắt & Tiện Ích Studio",
-		kind = "Toggle",
-		label = "Hiển thị Telemetry FPS/ms/Ping/MB",
-		description = "Hiển thị chỉ số hiệu năng thời gian thực trên thanh Header.",
-		keywords = "telemetry fps ms ping memory mb header",
-		configKey = "ShowTelemetryHud",
-	},
-	{
-		id = "studio_npc_toggle",
-		tabId = "Settings",
-		section = "Phím Tắt & Tiện Ích Studio",
-		kind = "Toggle",
-		label = "Quét NPC / Dummy (Test Studio Play Solo)",
-		description = "Tự nhận diện Rig/Dummy không phải Player trong Workspace để test 1 mình.",
-		keywords = "studio npc dummy rig test play solo",
-		badge = "STUDIO",
-		configKey = "StudioNpcTargets",
-	},
-	{
-		id = "fov_glow_toggle",
-		tabId = "Settings",
-		section = "Phím Tắt & Tiện Ích Studio",
-		kind = "Toggle",
-		label = "Viền phát sáng ngoài vòng FOV",
-		description = "Bật hào quang nhẹ quanh vòng tròn FOV và tăng sáng khi khóa mục tiêu.",
-		keywords = "fov glow effect hao quang",
-		configKey = "FovGlowEnabled",
-	},
-	{
-		id = "fov_opacity_slider",
-		tabId = "Settings",
-		section = "Phím Tắt & Tiện Ích Studio",
-		kind = "Slider",
-		label = "Độ rõ nét vòng tròn FOV",
-		description = "Điều chỉnh độ đậm nhạt của nét vẽ vòng tròn FOV trên màn hình.",
-		keywords = "fov opacity alpha do ro",
-		configKey = "FovOpacity",
-		min = 0.1,
-		max = 1.0,
-		step = 0.05,
-		decimals = 2,
-		suffix = "",
-	},
-}
+	-- TAB 2: VISUALS
+	{ id = "v_esp", tab = "Visuals", section = "ESP Master", kind = "Toggle", label = "Enable ESP", key = "EspEnabled", keywords = "esp visuals master" },
+	{ id = "v_key", tab = "Visuals", section = "ESP Master", kind = "Keybind", label = "ESP Keybind", key = "EspKeybind", keywords = "esp keybind" },
+	{ id = "v_team", tab = "Visuals", section = "ESP Master", kind = "Toggle", label = "Team Check", key = "EspTeamCheck", keywords = "esp team" },
+	{ id = "v_box", tab = "Visuals", section = "Overlays", kind = "Toggle", label = "2D Corner Box", key = "CornerBoxEnabled", keywords = "box 2d corner" },
+	{ id = "v_chams", tab = "Visuals", section = "Overlays", kind = "Toggle", label = "Highlight Chams", key = "ChamsEnabled", keywords = "chams highlight" },
+	{ id = "v_depth", tab = "Visuals", section = "Overlays", kind = "Dropdown", label = "Chams Depth", key = "ChamsDepthMode", keywords = "always occluded", options = { "AlwaysOnTop", "Occluded" } },
+	{ id = "v_name", tab = "Visuals", section = "Overlays", kind = "Toggle", label = "Name & Studs", key = "ShowNameAndStuds", keywords = "name distance studs" },
+	{ id = "v_hp", tab = "Visuals", section = "Overlays", kind = "Toggle", label = "Health Bar", key = "HealthBarEnabled", keywords = "hp health bar" },
+	{ id = "v_wep", tab = "Visuals", section = "Overlays", kind = "Toggle", label = "Weapon Tag", key = "WeaponDisplayEnabled", keywords = "weapon tool" },
+	{ id = "v_tracer", tab = "Visuals", section = "Tracers & Distance", kind = "Toggle", label = "Tracers", key = "TracerEnabled", keywords = "tracer line" },
+	{ id = "v_torig", tab = "Visuals", section = "Tracers & Distance", kind = "Dropdown", label = "Tracer Origin", key = "TracerOrigin", keywords = "bottom center mouse", options = { "Bottom", "Center", "Mouse" } },
+	{ id = "v_lockl", tab = "Visuals", section = "Tracers & Distance", kind = "Toggle", label = "Target Lock Line", key = "TargetLockLineEnabled", keywords = "lock line" },
+	{ id = "v_dist", tab = "Visuals", section = "Tracers & Distance", kind = "Slider", label = "Max Render Distance", key = "MaxDistance", keywords = "max distance", min = 100, max = 3000, step = 50, decimals = 0, suffix = "m" },
 
-return {
-	TAB_LIST = TAB_LIST,
-	FEATURE_CATALOG = FEATURE_CATALOG,
-}
+	-- TAB 3: DEFENSE
+	{ id = "d_hb", tab = "Defense", section = "Hitbox Expander", kind = "Toggle", label = "Hitbox Expander", key = "HitboxExpanderEnabled", keywords = "hitbox expander" },
+	{ id = "d_hbs", tab = "Defense", section = "Hitbox Expander", kind = "Slider", label = "Scale Multiplier", key = "HitboxScale", keywords = "scale size", min = 1, max = 10, step = 0.5, decimals = 1, suffix = "x" },
+	{ id = "d_hbt", tab = "Defense", section = "Hitbox Expander", kind = "Slider", label = "Transparency", key = "HitboxTransparency", keywords = "transparency", min = 0, max = 1, step = 0.05, decimals = 2, suffix = "" },
+	{ id = "d_hbp", tab = "Defense", section = "Hitbox Expander", kind = "Dropdown", label = "Hitbox Part", key = "HitboxPart", keywords = "root head", options = { "HumanoidRootPart", "Head", "UpperTorso" } },
+	{ id = "d_parry", tab = "Defense", section = "Auto Defense", kind = "Toggle", label = "Auto Parry", key = "AutoParryEnabled", keywords = "parry deflect" },
+	{ id = "d_pdist", tab = "Defense", section = "Auto Defense", kind = "Slider", label = "Parry Distance", key = "ParryDistance", keywords = "parry distance", min = 5, max = 40, step = 1, decimals = 0, suffix = "m" },
+	{ id = "d_ptti", tab = "Defense", section = "Auto Defense", kind = "Slider", label = "Reaction Time (TTI)", key = "ParryReactionTime", keywords = "tti time", min = 0.05, max = 0.6, step = 0.02, decimals = 2, suffix = "s" },
+	{ id = "d_dodge", tab = "Defense", section = "Auto Defense", kind = "Toggle", label = "Auto Dodge", key = "AutoDodgeEnabled", keywords = "dodge evade" },
+	{ id = "d_ping", tab = "Defense", section = "Auto Defense", kind = "Toggle", label = "Ping Compensation", key = "PingCompensationEnabled", keywords = "ping compensation" },
+
+	-- TAB 5: SETTINGS
+	{ id = "s_theme", tab = "Settings", section = "Appearance", kind = "Dropdown", label = "Theme Preset", key = "Theme", keywords = "theme color", options = { "CyberRed", "FluentViolet", "SiriusEmerald", "ArcticCyan" } },
+	{ id = "s_rb", tab = "Settings", section = "Appearance", kind = "Toggle", label = "Rainbow Border", key = "RainbowBorderEnabled", keywords = "rainbow border" },
+	{ id = "s_rbs", tab = "Settings", section = "Appearance", kind = "Slider", label = "Rainbow Speed", key = "RainbowSpeed", keywords = "rainbow speed", min = 10, max = 180, step = 5, decimals = 0, suffix = "" },
+	{ id = "s_trans", tab = "Settings", section = "Appearance", kind = "Slider", label = "Window Transparency", key = "AcrylicTransparency", keywords = "glass transparency", min = 0, max = 0.4, step = 0.02, decimals = 2, suffix = "" },
+	{ id = "s_hud", tab = "Settings", section = "System", kind = "Toggle", label = "Header Telemetry HUD", key = "ShowTelemetryHud", keywords = "fps ping hud" },
+	{ id = "s_mkey", tab = "Settings", section = "System", kind = "Keybind", label = "Menu Toggle Key", key = "MenuToggleKeybind", keywords = "menu toggle key" },
+	{ id = "s_npc", tab = "Settings", section = "System", kind = "Toggle", label = "Studio NPC Targets", key = "StudioNpcTargets", keywords = "npc studio test" },
+} :: { ControlDef }
+
+return Catalog
